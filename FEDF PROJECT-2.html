@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Student Activities Manager (Simple)</title>
+  <style>
+    /* Simple, beginner-friendly styling */
+    :root { font-family: system-ui, Arial, sans-serif; --accent: #2563eb; }
+    body { margin: 0; padding: 20px; background: #f7fafc; color: #0f172a; }
+    header { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+    h1 { font-size: 1.3rem; margin: 0; }
+    .container { display: grid; grid-template-columns: 1fr 360px; gap: 18px; margin-top: 16px; }
+    .card { background: white; border-radius: 8px; padding: 12px; box-shadow: 0 1px 4px rgba(2,6,23,0.06); }
+    label { display:block; margin-top:8px; font-size: 0.9rem; }
+    input[type="text"], input[type="datetime-local"], select, textarea {
+      width:100%; padding:8px; border-radius:6px; border:1px solid #d1d5db; box-sizing:border-box;
+    }
+    button { background:var(--accent); color:white; padding:8px 10px; border:none; border-radius:6px; cursor:pointer; }
+    button.ghost { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+    .activity { display:flex; justify-content:space-between; gap:8px; padding:8px 0; border-bottom:1px dashed #eee; }
+    .small { font-size:0.85rem; color:#334155; }
+    .userswitch { display:flex; gap:8px; align-items:center; }
+    .toast { position: fixed; right: 18px; bottom: 18px; background:#111827; color:white; padding:10px 14px; border-radius:8px; transform: translateY(20px); opacity:0; transition: all .2s ease; }
+    .toast.show { opacity:1; transform: translateY(0); }
+    .reg-list { max-height: 280px; overflow:auto; padding-right: 6px; }
+    .muted { color:#6b7280; font-size:0.9rem; }
+    .controls { display:flex; gap:8px; margin-top:8px; }
+    .flexcol { display:flex; flex-direction:column; gap:8px; }
+    .center { text-align:center; }
+    .danger { background: #dc2626; }
+    footer { margin-top: 18px; color:#475569; font-size:0.85rem; }
+    @media (max-width:880px){ .container{ grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Student Activities Manager</h1>
+      <div class="muted">Manage clubs, sports, events — admins and students.</div>
+    </div>
+
+    <div class="userswitch">
+      <label class="small">User:</label>
+      <select id="userMode">
+        <option value="student">Student</option>
+        <option value="admin">Admin</option>
+      </select>
+      <button id="loginBtn" class="ghost">Admin Sign-in</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- Left / Main: Activities and forms -->
+    <main class="card" id="mainCard">
+      <section id="activitiesSection">
+        <h2 style="font-size:1.05rem;">Activities (Schedule)</h2>
+        <div id="activitiesList" class="flexcol"></div>
+        <div id="noActivities" class="muted">No activities yet. Admins can add activities from the right panel.</div>
+      </section>
+
+      <section id="registrationSection" style="margin-top:14px;">
+        <h3 style="margin:0 0 8px 0;">Register for an Activity (Student)</h3>
+        <div id="regForm" class="flexcol">
+          <label for="studentName">Your name</label>
+          <input id="studentName" type="text" placeholder="e.g., Ram Kumar" />
+          <label for="activitySelect">Choose activity</label>
+          <select id="activitySelect"><option value="">(No activities)</option></select>
+          <div class="controls">
+            <button id="registerBtn">Register</button>
+            <button id="viewMyRegs" class="ghost">My Registrations</button>
+          </div>
+        </div>
+        <div id="myRegs" style="margin-top:10px; display:none;">
+          <h4 style="margin:6px 0;">My Registrations</h4>
+          <div id="myRegsList" class="reg-list"></div>
+          <div class="controls">
+            <button id="clearMyRegs" class="ghost">Clear My Records</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Right: Admin panel -->
+    <aside class="card">
+      <h2 style="font-size:1.05rem;">Admin Panel</h2>
+      <div id="adminArea">
+        <div class="muted">Switch to Admin and sign-in to edit schedules.</div>
+
+        <div style="margin-top:10px; border-top:1px dashed #eee; padding-top:10px;">
+          <h4 style="margin:0 0 6px 0;">Add / Edit Activity</h4>
+          <label>Activity title</label>
+          <input id="actTitle" type="text" placeholder="e.g., Coding Club Meeting" />
+          <label>Type</label>
+          <select id="actType">
+            <option>Club</option>
+            <option>Sport</option>
+            <option>Event</option>
+            <option>Engineering Subject</option>
+          </select>
+          <label>When (date & time)</label>
+          <input id="actTime" type="datetime-local" />
+          <label>Details (optional)</label>
+          <textarea id="actDetails" rows="3" placeholder="Short description..."></textarea>
+          <div class="controls">
+            <button id="addActBtn">Add Activity</button>
+            <button id="updateActBtn" class="ghost" style="display:none;">Save Edit</button>
+            <button id="cancelEdit" class="ghost" style="display:none;">Cancel</button>
+          </div>
+        </div>
+
+        <div style="margin-top:12px; border-top:1px dashed #eee; padding-top:10px;">
+          <h4 style="margin:0 0 6px 0;">Manage Data</h4>
+          <div class="controls">
+            <button id="exportBtn" class="ghost">Export JSON</button>
+            <button id="clearBtn" class="danger">Clear All Data</button>
+          </div>
+          <div style="margin-top:8px;" class="muted small">
+            Tip: data is stored in your browser (localStorage). Use Export to backup.
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <footer class="center">
+    Simple demo — for real deployments you'd add authentication, server storage, and security.
+  </footer>
+
+  <script>
+    // Simple frontend logic using localStorage for persistence
+    // Data structures:
+    // localStorage.activities => JSON array of activity objects {id, title, type, time, details}
+    // localStorage.registrations => JSON array of registrations {id, activityId, studentName, timestamp}
+
+    // -- Utilities --
+    const $ = id => document.getElementById(id);
+    const saveActivities = (arr) => localStorage.setItem('activities', JSON.stringify(arr || []));
+    const loadActivities = () => JSON.parse(localStorage.getItem('activities') || '[]');
+    const saveRegs = (arr) => localStorage.setItem('registrations', JSON.stringify(arr || []));
+    const loadRegs = () => JSON.parse(localStorage.getItem('registrations') || '[]');
+    const toast = (msg) => {
+      const el = $('toast'); el.textContent = msg; el.classList.add('show');
+      setTimeout(()=> el.classList.remove('show'), 3000);
+    };
+
+    // -- Render functions --
+    function renderActivities() {
+      const list = $('activitiesList'); list.innerHTML = '';
+      const acts = loadActivities().sort((a,b)=> new Date(a.time) - new Date(b.time));
+      if (acts.length === 0) {
+        $('noActivities').style.display = 'block';
+      } else {
+        $('noActivities').style.display = 'none';
+        acts.forEach(a => {
+          const item = document.createElement('div');
+          item.className = 'activity';
+          const left = document.createElement('div');
+          left.innerHTML = `<strong>${a.title}</strong> <div class="small muted">${a.type} • ${formatDateTime(a.time)}</div>
+                            <div class="small">${a.details || ''}</div>`;
+          const right = document.createElement('div');
+          right.style.textAlign = 'right';
+          const regCount = loadRegs().filter(r => r.activityId === a.id).length;
+          const joinBtn = document.createElement('button');
+          joinBtn.textContent = 'Quick Register';
+          joinBtn.onclick = ()=> { $('activitySelect').value = a.id; $('studentName').focus(); toast('Selected activity for registration'); };
+
+          const manageDiv = document.createElement('div');
+          manageDiv.style.display = 'flex'; manageDiv.style.flexDirection = 'column'; manageDiv.style.gap='6px'; manageDiv.style.alignItems='flex-end';
+
+          const stats = document.createElement('div'); stats.className='small muted'; stats.textContent = `${regCount} registered`;
+          manageDiv.appendChild(stats);
+          manageDiv.appendChild(joinBtn);
+
+          // Admin-only buttons (shown based on mode)
+          const editBtn = document.createElement('button'); editBtn.className='ghost'; editBtn.textContent='Edit';
+          const delBtn = document.createElement('button'); delBtn.className='ghost'; delBtn.textContent='Delete';
+          editBtn.onclick = ()=> startEditActivity(a.id);
+          delBtn.onclick = ()=> { if(confirm('Delete this activity?')) deleteActivity(a.id); };
+
+          editBtn.style.display = isAdmin() ? '' : 'none';
+          delBtn.style.display = isAdmin() ? '' : 'none';
+          manageDiv.appendChild(editBtn);
+          manageDiv.appendChild(delBtn);
+
+          right.appendChild(manageDiv);
+          item.appendChild(left); item.appendChild(right);
+          list.appendChild(item);
+        });
+      }
+      populateActivitySelect();
+    }
+
+    function populateActivitySelect() {
+      const sel = $('activitySelect');
+      sel.innerHTML = '<option value="">(Choose an activity)</option>';
+      loadActivities().forEach(a => {
+        const opt = document.createElement('option');
+        opt.value = a.id; opt.textContent = `${a.title} — ${a.type} (${formatDateTime(a.time)})`;
+        sel.appendChild(opt);
+      });
+    }
+
+    function renderMyRegistrations(name) {
+      const box = $('myRegsList'); box.innerHTML = '';
+      const regs = loadRegs().filter(r => r.studentName.toLowerCase() === (name||'').toLowerCase());
+      if (regs.length === 0) box.innerHTML = '<div class="muted">No registrations found for this name.</div>';
+      else {
+        regs.forEach(r => {
+          const act = loadActivities().find(a=>a.id===r.activityId) || {title:'(deleted activity)', time: r.timestamp};
+          const div = document.createElement('div');
+          div.style.borderBottom = '1px solid #f1f5f9'; div.style.padding='6px 0';
+          div.innerHTML = `<strong>${act.title}</strong>
+                           <div class="small muted">${act.type || ''} • ${formatDateTime(act.time || r.timestamp)}</div>
+                           <div class="small">Registered: ${formatDateTime(r.timestamp)}</div>`;
+          box.appendChild(div);
+        });
+      }
+    }
+
+    // -- Admin helpers --
+    function isAdmin() {
+      return localStorage.getItem('isAdmin') === 'true';
+    }
+    function setAdmin(val) {
+      localStorage.setItem('isAdmin', val ? 'true' : 'false');
+      document.querySelectorAll('.ghost').forEach(b=>{ /* keep ghost buttons visible by default */ });
+      // show/hide edit/delete in renderActivities based on isAdmin()
+    }
+
+    // -- Activity CRUD --
+    function addActivity(obj) {
+      const arr = loadActivities();
+      arr.push({...obj, id: 'act_' + Date.now()});
+      saveActivities(arr); renderActivities(); toast('Activity added');
+    }
+    function deleteActivity(id) {
+      let arr = loadActivities();
+      arr = arr.filter(a => a.id !== id);
+      saveActivities(arr);
+      // Optionally keep registrations: but could still show "(deleted activity)"
+      renderActivities(); toast('Activity deleted');
+    }
+    function startEditActivity(id) {
+      const a = loadActivities().find(x=>x.id===id);
+      if (!a) return toast('Activity not found');
+      $('actTitle').value = a.title;
+      $('actType').value = a.type;
+      // convert a.time to local datetime-local input format (YYYY-MM-DDTHH:MM)
+      $('actTime').value = new Date(a.time).toISOString().slice(0,16);
+      $('actDetails').value = a.details || '';
+      $('addActBtn').style.display = 'none';
+      $('updateActBtn').style.display = '';
+      $('cancelEdit').style.display = '';
+      $('updateActBtn').dataset.editId = id;
+    }
+    function updateActivity(id, payload) {
+      const arr = loadActivities();
+      const idx = arr.findIndex(a=>a.id===id);
+      if (idx === -1) return toast('Activity not found for update');
+      arr[idx] = {...arr[idx], ...payload};
+      saveActivities(arr); renderActivities();
+      $('addActBtn').style.display = ''; $('updateActBtn').style.display = 'none'; $('cancelEdit').style.display = 'none';
+      toast('Activity updated');
+    }
+
+    // -- Registrations --
+    function registerStudent(studentName, activityId) {
+      if (!studentName) return toast('Enter your name');
+      if (!activityId) return toast('Select an activity');
+      const regs = loadRegs();
+      // Avoid duplicate registration for same student & activity
+      const exists = regs.some(r => r.studentName.toLowerCase() === studentName.toLowerCase() && r.activityId === activityId);
+      if (exists) return toast('You are already registered for this activity');
+      const rec = { id: 'reg_' + Date.now(), studentName: studentName.trim(), activityId, timestamp: new Date().toISOString() };
+      regs.push(rec);
+      saveRegs(regs); toast('Registered successfully');
+      // Notification example: send a "real-time" notification to student
+      showNotification(`Hi ${studentName}, you're registered for ${(loadActivities().find(a=>a.id===activityId)||{title:'activity'}).title}`);
+    }
+
+    function clearMyRegistrations(name) {
+      if (!name) return toast('Enter your name to clear your records');
+      const regs = loadRegs().filter(r => r.studentName.toLowerCase() !== name.toLowerCase());
+      saveRegs(regs); toast('Your registrations cleared');
+      renderMyRegistrations(name);
+      renderActivities();
+    }
+
+    // -- Notifications (simple) --
+    function showNotification(text) {
+      // For demo: toast + browser Notification if permitted
+      toast(text);
+      if ('Notification' in window) {
+        if (Notification.permission === 'granted') {
+          new Notification('Activity Update', { body: text });
+        } else if (Notification.permission !== 'denied') {
+          Notification.requestPermission().then(p => { if (p === 'granted') new Notification('Activity Update', { body: text }); });
+        }
+      }
+    }
+
+    // -- Helpers --
+    function formatDateTime(iso) {
+      if(!iso) return '';
+      const d = new Date(iso);
+      if (isNaN(d)) return iso;
+      return d.toLocaleString();
+    }
+
+    // -- DOM wiring --
+    document.addEventListener('DOMContentLoaded', ()=> {
+      // initial state
+      if (!localStorage.getItem('activities')) saveActivities([]);
+      if (!localStorage.getItem('registrations')) saveRegs([]);
+      if (!localStorage.getItem('isAdmin')) setAdmin(false);
+
+      renderActivities();
+
+      // user mode select
+      $('userMode').value = isAdmin() ? 'admin' : 'student';
+      $('userMode').addEventListener('change', (e)=> {
+        const mode = e.target.value;
+        if (mode === 'admin') {
+          // require sign-in click
+          $('loginBtn').style.display = '';
+        } else {
+          $('loginBtn').style.display = 'none';
+          setAdmin(false); renderActivities();
+          $('addActBtn').style.display = '';
+          $('updateActBtn').style.display = 'none'; $('cancelEdit').style.display = 'none';
+        }
+      });
+      // login button (simple demo password)
+      $('loginBtn').addEventListener('click', ()=> {
+        const p = prompt('Enter admin password (demo):');
+        if (p === 'admin') { setAdmin(true); toast('Admin signed in'); $('loginBtn').style.display='none'; renderActivities(); }
+        else toast('Wrong password (demo)');
+      });
+
+      // Add activity
+      $('addActBtn').addEventListener('click', ()=> {
+        if (!isAdmin()) return toast('Switch to Admin and sign in first');
+        const title = $('actTitle').value.trim();
+        const type = $('actType').value;
+        const time = $('actTime').value;
+        const details = $('actDetails').value.trim();
+        if (!title || !time) return toast('Title and time are required');
+        addActivity({ title, type, time: new Date(time).toISOString(), details });
+        // clear form
+        $('actTitle').value = ''; $('actTime').value=''; $('actDetails').value='';
+      });
+
+      // Update activity
+      $('updateActBtn').addEventListener('click', ()=> {
+        const id = $('updateActBtn').dataset.editId;
+        if (!id) return toast('No edit target');
+        const title = $('actTitle').value.trim();
+        const type = $('actType').value;
+        const time = $('actTime').value;
+        const details = $('actDetails').value.trim();
+        if (!title || !time) return toast('Title and time are required');
+        updateActivity(id, { title, type, time: new Date(time).toISOString(), details });
+        $('actTitle').value=''; $('actTime').value=''; $('actDetails').value='';
+        delete $('updateActBtn').dataset.editId;
+      });
+      $('cancelEdit').addEventListener('click', ()=> {
+        $('addActBtn').style.display = ''; $('updateActBtn').style.display = 'none'; $('cancelEdit').style.display = 'none';
+        $('actTitle').value=''; $('actTime').value=''; $('actDetails').value='';
+      });
+
+      // Register button
+      $('registerBtn').addEventListener('click', ()=> {
+        const name = $('studentName').value.trim();
+        const aid = $('activitySelect').value;
+        registerStudent(name, aid);
+        renderActivities();
+      });
+
+      // View my registrations
+      $('viewMyRegs').addEventListener('click', ()=> {
+        const name = $('studentName').value.trim();
+        if (!name) return toast('Enter your name to view your registrations');
+        $('myRegs').style.display = $('myRegs').style.display === 'none' ? '' : 'none';
+        renderMyRegistrations(name);
+      });
+
+      $('clearMyRegs').addEventListener('click', ()=> {
+        const name = $('studentName').value.trim();
+        if (!name) return toast('Enter your name to clear your records');
+        if (confirm('Remove all your registrations?')) clearMyRegistrations(name);
+      });
+
+      // Export data
+      $('exportBtn').addEventListener('click', ()=> {
+        const data = {
+          activities: loadActivities(),
+          registrations: loadRegs()
+        };
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = 'activities_backup.json'; a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      // Clear all data (danger)
+      $('clearBtn').addEventListener('click', ()=> {
+        if (!isAdmin()) return toast('Only Admin can clear data');
+        if (confirm('This will remove all activities and registrations from this browser. Continue?')) {
+          saveActivities([]); saveRegs([]); renderActivities(); toast('All data cleared');
+        }
+      });
+
+      // Show/hide admin UI (visual)
+      setInterval(()=>{ // small loop to update admin visibility
+        const admin = isAdmin();
+        // show admin controls
+        document.querySelectorAll('#activitiesList .activity button.ghost').forEach(b => b.style.display = admin ? '' : 'none');
+      }, 800);
+
+      // initial UI adjustments
+      $('loginBtn').style.display = $('userMode').value === 'admin' ? '' : 'none';
+    });
+
+    // Provide a sample data set if none exists (optional for demo)
+    (function maybeSeed() {
+      if (loadActivities().length === 0 && !localStorage.getItem('seededDemo')) {
+        const demo = [
+          { id:'act_demo1', title:'Coding Club: Intro to React', type:'Club', time: new Date(Date.now()+86400000).toISOString(), details:'Beginners welcome' },
+          { id:'act_demo2', title:'Football Practice', type:'Sport', time: new Date(Date.now()+2*86400000).toISOString(), details:'' },
+          { id:'act_demo3', title:'Hackathon', type:'Event', time: new Date(Date.now()+7*86400000).toISOString(), details:'48-hour hack' },
+          { id:'act_demo4', title:'Fluid Mechanics Lecture', type:'Engineering Subject', time: new Date(Date.now()+3*86400000).toISOString(), details:'Room 204, 10:00 AM' }
+        ];
+        saveActivities(demo);
+        localStorage.setItem('seededDemo','true');
+      }
+    })();
+
+  </script>
+</body>
+</html>
